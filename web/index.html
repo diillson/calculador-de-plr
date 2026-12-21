@@ -64,10 +64,21 @@
           </div>
 
           <div class="bloco">
-            <span class="rot"><label for="r-participacao">Participação <small>quanto das metas foi atingido</small></label>
-              <span class="campo mini"><input id="f-participacao" inputmode="decimal" aria-label="Participação em %"><i>%</i></span></span>
-            <input type="range" id="r-participacao" min="0" max="150" step="1">
-            <div class="escala"><span>0</span><span>50</span><span>100</span><span>150</span></div>
+            <span class="rot"><label for="r-participacao">Participação <small id="part-ajuda">o total que a empresa divulgou</small></label>
+              <span class="tipo" id="modo-part" role="group" aria-label="Como informar a participação"><button type="button" data-part="total">Total</button><button type="button" data-part="metas">Meta por meta</button></span></span>
+            <div id="part-total">
+              <div class="linha-range"><input type="range" id="r-participacao" min="0" max="150" step="1"><span class="campo mini"><input id="f-participacao" inputmode="decimal" aria-label="Participação em %"><i>%</i></span></div>
+              <div class="escala com-campo"><span>0</span><span>50</span><span>100</span><span>150</span></div>
+            </div>
+            <div id="part-metas" hidden>
+              <div id="lista-metas"></div>
+              <div class="metas-acoes">
+                <button type="button" class="link" id="b-mais-meta">+ adicionar meta</button>
+                <label class="caixinha"><input type="checkbox" id="c-metas-peso"> minhas metas têm peso</label>
+              </div>
+              <div class="metas-barra" id="metas-barra" role="img" aria-label="Quanto cada meta soma à participação"></div>
+              <p class="metas-total"><span>Participação final</span><b id="metas-total">—</b></p>
+            </div>
           </div>
 
           <div class="bloco">

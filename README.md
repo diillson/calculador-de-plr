@@ -67,7 +67,7 @@ $ calculador-de-plr
 
    › Salário base: 7000
    › Multiplicador da PLR (quantidade de salários): 2
-   › Participação/atingimento em %: 83
+   › Participação/atingimento total em % (Enter = informar meta por meta): 83
    › Meses trabalhados (1 a 12): 12
    › Teve aumento no ano? MÊS:NOVO_SALÁRIO, ex.: 7:8500 ou jul:10% (Enter = não):
    › PLR já recebida neste ano (Enter = nenhuma):
@@ -96,6 +96,7 @@ $ calculador-de-plr -s 7000 -m 2 -p 83 -t 12
    ────────────────────────────────────────────────
    PLR LÍQUIDA ................... R$ 11.237,25
 
+   Memória de cálculo: PLR = salário × multiplicador × participação × meses ÷ 12
    Faltam R$ 1.547,01 na base para a faixa de 22,5%.
 ```
 
@@ -103,7 +104,8 @@ $ calculador-de-plr -s 7000 -m 2 -p 83 -t 12
 |---|---|
 | `-s`, `--salario` | Salário base |
 | `-m`, `--multiplicador` | Multiplicador da PLR (quantidade de salários) |
-| `-p`, `--participacao` | Participação/atingimento em % (`83` ou `0,83`) |
+| `-p`, `--participacao` | Participação/atingimento total em % (`83` ou `0,83`) |
+| `--meta` | Meta separada, no lugar de `-p`: `NOME:PONTOS` ou `NOME:PESOxATINGIMENTO` (`lucro:40`, `vendas:50x90`); pode repetir |
 | `-t`, `--meses` | Meses trabalhados no período, de 1 a 12 (padrão: 12) |
 | `--aumento` | Aumento de salário no ano: `MÊS:NOVO_SALÁRIO` ou `MÊS:%` (`jul:8500`, `7:10%`); pode repetir |
 | `--criterio` | Salário usado quando houve aumento: `proporcional` (padrão), `final` ou um mês de referência (`set`, `9`) |
@@ -130,6 +132,36 @@ calculador-de-plr -s 7.000,50 -m 2,2 -p 90 -t 10 --pensao 1500 --json
 calculador-de-plr tabela
 calculador-de-plr tabela 2024-02 --json
 ```
+
+### A empresa divulga as metas separadas?
+
+Em vez do total em `-p`, informe cada meta com `--meta`. A participação final é a soma delas:
+
+```text
+$ calculador-de-plr -s 7000 -m 2 --meta lucro:40 --meta vendas:25,5 --meta qualidade:20x90
+
+   Participação .................. 83,5% · soma de 3 metas
+     lucro ....................... 40%
+     vendas ...................... 25,5%
+     qualidade ................... 18%  ←  peso 20% × 90% atingido
+   ...
+   PLR bruta ..................... R$ 11.690,00
+   ...
+   PLR LÍQUIDA ................... R$ 11.296,75
+
+   Memória de cálculo: PLR = salário × multiplicador × soma das metas (peso × atingimento) × meses ÷ 12
+```
+
+Cada meta aceita dois formatos, e o nome é opcional:
+
+| Formato | Significado |
+|---|---|
+| `lucro:40` | A meta somou 40 pontos percentuais à participação |
+| `vendas:50x90` | A meta tem peso de 50% e foi atingida em 90%: soma 45 pontos |
+
+Várias metas também cabem em uma flag só, separadas por ponto e vírgula: `--meta "lucro:40; vendas:25,5"`. Use `-p` ou `--meta`, não os dois.
+
+A linha **Memória de cálculo** no fim do resultado descreve a conta de acordo com o que você informou: metas, aumento de salário, critério e parcela fixa.
 
 ### Teve aumento de salário no meio do ano?
 
@@ -161,7 +193,7 @@ Cada acordo define qual salário vale, então o programa mostra os critérios la
 
 O aumento pode ser o novo salário (`jul:8500`) ou um percentual sobre o salário vigente (`jul:10%`). Para mais de um aumento, repita a flag ou separe com ponto e vírgula: `--aumento "abr:8000; out:10%"`.
 
-**Como os números são lidos.** `7000`, `7.000`, `7.000,50` e `7000.50` são aceitos. Havendo vírgula, ela é o separador decimal. Um ponto seguido de exatamente três dígitos é lido como milhar (`7.000` = sete mil); qualquer outro ponto é decimal (`1.5`). Na participação, valores até `1` são frações (`0,83` = 83%).
+**Como os números são lidos.** `7000`, `7.000`, `7.000,50` e `7000.50` são aceitos. Havendo vírgula, ela é o separador decimal. Um ponto seguido de exatamente três dígitos é lido como milhar (`7.000` = sete mil); qualquer outro ponto é decimal (`1.5`). Na participação total, valores até `1` são frações (`0,83` = 83%); em `--meta` o valor é sempre em pontos percentuais.
 
 > A flag antiga `--periodo` (`maio-mais`, `jan-abr`) continua funcionando como apelido de `--tabela`.
 
@@ -171,6 +203,8 @@ O aumento pode ser o novo salário (`jul:8500`) ou um percentual sobre o salári
 PLR bruta       = (salário × multiplicador × participação + parcela fixa) × meses ÷ 12
                   com aumento no ano, no critério proporcional:
                   soma, mês a mês, de salário do mês × multiplicador × participação ÷ 12
+                  com metas separadas:
+                  participação = soma dos pontos de cada meta (ou peso × atingimento ÷ 100)
 base de cálculo = PLR bruta + PLR já recebida no ano − pensão alimentícia
 imposto do ano  = base × alíquota − parcela a deduzir      (nunca menor que zero)
 imposto retido  = imposto do ano − imposto já retido no ano

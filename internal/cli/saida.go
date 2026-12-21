@@ -56,7 +56,7 @@ func imprimirResultado(amb *Ambiente, r plr.Resultado) {
 	} else {
 		linha(amb, p, "Salário", plr.Moeda(e.Salario))
 		linha(amb, p, "Multiplicador", plr.Enxuto(e.Multiplicador)+"×")
-		linha(amb, p, "Participação", plr.Percentual(r.ParticipacaoPct))
+		imprimirParticipacao(amb, p, r)
 		meses := fmt.Sprintf("%d/12", e.Meses)
 		if e.Meses < 12 {
 			meses += " · " + periodo(r.Inicio, r.Fim)
@@ -98,11 +98,33 @@ func imprimirResultado(amb *Ambiente, r plr.Resultado) {
 		linha(amb, p, "Líquida após pensão", p.destaque(plr.Moeda(r.LiquidoAposPensao)))
 	}
 	imprimirAlternativas(amb, p, r)
+	amb.printf("\n   %s\n", p.fraco("Memória de cálculo: "+r.Formula))
 	if r.Proxima != nil {
-		amb.printf("\n   %s\n", p.fraco(fmt.Sprintf("Faltam %s na base para a faixa de %s.",
+		amb.printf("   %s\n", p.fraco(fmt.Sprintf("Faltam %s na base para a faixa de %s.",
 			plr.Moeda(r.Proxima.Falta), plr.Percentual(r.Proxima.Aliquota))))
 	}
 	amb.printf("\n")
+}
+
+// imprimirParticipacao mostra a participação total ou, quando as metas foram
+// informadas separadas, quanto cada uma soma até o valor final.
+func imprimirParticipacao(amb *Ambiente, p paleta, r plr.Resultado) {
+	if len(r.Metas) == 0 {
+		linha(amb, p, "Participação", plr.Percentual(r.ParticipacaoPct))
+		return
+	}
+	linha(amb, p, "Participação", fmt.Sprintf("%s · soma de %d %s", plr.Percentual(r.ParticipacaoPct), len(r.Metas), plural(len(r.Metas), "meta", "metas")))
+	for i, m := range r.Metas {
+		nome := m.Nome
+		if nome == "" {
+			nome = fmt.Sprintf("Meta %d", i+1)
+		}
+		valor := plr.Percentual(m.Pontos)
+		if m.Peso > 0 {
+			valor += p.fraco(fmt.Sprintf("  ←  peso %s × %s atingido", plr.Percentual(m.Peso), plr.Percentual(m.Atingimento)))
+		}
+		linha(amb, p, "  "+nome, valor)
+	}
 }
 
 func periodo(de, ate int) string {
