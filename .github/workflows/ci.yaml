@@ -1,0 +1,100 @@
+name: CI
+
+on:
+  push:
+    branches: [develop]
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  testes:
+    name: Testes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: go.mod em dia
+        run: go mod tidy -diff
+      - name: Vet e testes
+        run: make testar
+      - name: Cobertura
+        run: make cobertura
+
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: gofmt
+        run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
+      - uses: golangci/golangci-lint-action@v10.0.0
+        with:
+          version: v2.16
+
+  pacotes:
+    name: Binários e site
+    runs-on: ubuntu-latest
+    needs: [testes, lint]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Binários de todas as plataformas
+        run: make dist
+      - name: Site (WebAssembly)
+        run: make web
+      - name: O binário gerado funciona
+        run: |
+          tar -xzf dist/calculador-de-plr_linux_amd64.tar.gz -C "$RUNNER_TEMP"
+          "$RUNNER_TEMP/calculador-de-plr" --version
+          "$RUNNER_TEMP/calculador-de-plr" -s 7000 -m 2 -p 83 -t 12 | grep -F "R$ 11.237,25"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: binarios
+          path: dist/
+          retention-days: 14
+      - uses: actions/upload-artifact@v7
+        with:
+          name: site
+          path: web/
+          retention-days: 14
+
+  # Mantém o fluxo do projeto: tudo que entra verde em develop vira um PR para main.
+  pr-para-main:
+    name: PR develop → main
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    needs: [pacotes]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Abre o PR se ainda não existir
+        env:
+          GH_TOKEN: ${{ secrets.REPO_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if [ -n "$(gh pr list --base main --head develop --state open --json number --jq '.[0].number')" ]; then
+            echo "Já existe um PR aberto de develop para main."
+            exit 0
+          fi
+          if [ "$(gh api "repos/$GH_REPO/compare/main...develop" --jq .ahead_by)" = "0" ]; then
+            echo "develop não tem nada novo em relação a main."
+            exit 0
+          fi
+          gh pr create --base main --head develop \
+            --title "Merge develop into main" \
+            --body "PR aberto automaticamente pelo CI depois que develop passou em testes, lint e build."
