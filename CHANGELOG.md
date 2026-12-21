@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.5.0](https://github.com/diillson/calculador-de-plr/compare/v1.4.0...v1.5.0) (2026-12-21)
+
+
+### Features
+
+* metas separadas na participação e memória de cálculo dinâmica ([1a5149a](https://github.com/diillson/calculador-de-plr/commit/1a5149a3e605c72b5e9891f29cdf4f3dc20d52cf))
+* metas separadas na participação e memória de cálculo dinâmica ([7ee47e9](https://github.com/diillson/calculador-de-plr/commit/7ee47e94ba35aaf93772f48d31cbaa0098ddc753))
+
 ## [1.4.0](https://github.com/diillson/calculador-de-plr/compare/v1.3.0...v1.4.0) (2026-12-21)
 
 
