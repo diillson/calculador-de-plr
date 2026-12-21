@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.4.0](https://github.com/diillson/calculador-de-plr/compare/v1.3.0...v1.4.0) (2026-12-21)
+
+
+### Features
+
+* núcleo reescrito, aumento de salário no ano e interface web ([8c976c2](https://github.com/diillson/calculador-de-plr/commit/8c976c2eed3bcaaf5f5c15cd344a619418434774))
+* núcleo reescrito, aumento de salário no ano e interface web ([e30d952](https://github.com/diillson/calculador-de-plr/commit/e30d9524591821b09faf23b87947a804f7907e94))
+
 ## [1.3.0](https://github.com/diillson/calculador-de-plr/compare/v1.2.1...v1.3.0) (2026-01-29)
 
 
