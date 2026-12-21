@@ -1,5 +1,36 @@
 # Changelog
 
+## [1.3.0](https://github.com/diillson/calculador-de-plr/compare/v1.2.1...v1.3.0) (2026-01-29)
+
+
+### Features
+
+* add support for IRPF 2025 tax tables with interactive period selection ([2f1d070](https://github.com/diillson/calculador-de-plr/commit/2f1d070c4cc64801a7402961eeea4a779a9c6103))
+
+
+### Bug Fixes
+
+* add support for IRPF 2025 tax tables with interactive period selection ([4e39ac2](https://github.com/diillson/calculador-de-plr/commit/4e39ac2196692ae9fbbc791281339e85a945bb00))
+* add support for IRPF 2025 tax tables with interactive period selection ([4e39ac2](https://github.com/diillson/calculador-de-plr/commit/4e39ac2196692ae9fbbc791281339e85a945bb00))
+
+## [1.2.1](https://github.com/diillson/calculador-de-plr/compare/v1.2.0...v1.2.1) (2026-01-28)
+
+
+### Bug Fixes
+
+* bump Go version to 1.24 in go.mod and README.md ([ee1804c](https://github.com/diillson/calculador-de-plr/commit/ee1804cf9b5365bc8b673569ff1fdbdf28afbc0a))
+* bump Go version to 1.24 in go.mod and README.md ([9d3c3ed](https://github.com/diillson/calculador-de-plr/commit/9d3c3ed60dceb36176e9de0e40b2f22e07061244))
+* bump Go version to 1.24 in go.mod and README.md ([9d3c3ed](https://github.com/diillson/calculador-de-plr/commit/9d3c3ed60dceb36176e9de0e40b2f22e07061244))
+* bump Go version to 1.24 in go.mod and README.md ([3962bb3](https://github.com/diillson/calculador-de-plr/commit/3962bb34d0958de1f46782a49ad4822350856577))
+* bump Go version to 1.24.7 and rename build artifacts in workflows ([6274842](https://github.com/diillson/calculador-de-plr/commit/627484255a77016a75a6907df83a3f38b0ed1995))
+
+## [1.2.0](https://github.com/diillson/calculador-de-plr/compare/v1.1.3...v1.2.0) (2026-01-28)
+
+
+### Features
+
+* update IRPF table and calculations for 2024/2025 ([042df79](https://github.com/diillson/calculador-de-plr/commit/042df798b77de4e31aa9a961521998f05f55d556))
+
 ## [1.1.3](https://github.com/diillson/calculador-de-plr/compare/v1.1.2...v1.1.3) (2024-10-08)
 
 
