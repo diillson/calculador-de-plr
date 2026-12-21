@@ -1,160 +1,247 @@
-# Bem-vindo ao Calculador de PLR! 🌟
+# Calculador de PLR
 
-## 🎉 Sobre o Projeto
+[![CI](https://github.com/diillson/calculador-de-plr/actions/workflows/ci.yaml/badge.svg)](https://github.com/diillson/calculador-de-plr/actions/workflows/ci.yaml)
+[![Release](https://img.shields.io/github/v/release/diillson/calculador-de-plr)](https://github.com/diillson/calculador-de-plr/releases/latest)
+[![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-blue)](LICENSE)
 
-Oi, pessoal! Aqui é onde a mágica acontece no mundo dos cálculos da PLR (Participação nos Lucros e Resultados). Este aplicativo, criado com Go, vai te surpreender com sua habilidade de calcular sua PLR num piscar de olhos. E adivinha? Ele é super fácil de usar, mas por trás da simplicidade, há um monte de tecnologia legal!
+Calcula a **PLR bruta**, o **imposto de renda retido na fonte** e o **valor líquido** da sua Participação nos Lucros ou Resultados, pela tabela exclusiva da PLR em vigor.
 
-## 🚀 Funcionalidades
+Dá para usar de dois jeitos, e os dois rodam exatamente o mesmo código:
 
-- **Cálculo da PLR**: Basta informar seu salário, multiplicador, porcentagem e meses trabalhados.
-- **Cálculo de IRPF**: Calcula automaticamente o Imposto de Renda sobre a PLR com as tabelas 2025.
-- **Escolha de Período**: Selecione entre as tabelas de Janeiro-Abril/2025 ou Maio+/2025.
-- **Logs Detalhados**: Com Logrus, você fica por dentro de tudo o que acontece durante o cálculo.
-- **Interface Amigável**: Graças ao Cobra, nossa CLI é fácil até para quem nunca viu uma linha de código.
+- **No navegador:** <https://diillson.github.io/calculador-de-plr/> — calculadora com a conta explicada passo a passo, simulações e um terminal embutido. Nada do que você digita sai do seu navegador.
+- **No terminal:** um binário único, sem instalação, para macOS, Linux e Windows.
 
-## 🐠 Tabelas IRPF 2025
+## Instalação
 
-O calculador utiliza as tabelas oficiais de IRPF para PLR:
+### Binário pronto
 
-### Janeiro a Abril/2025
+Baixe o pacote do seu sistema na [última release](https://github.com/diillson/calculador-de-plr/releases/latest):
 
-| Faixa | Alíquota | Dedução |
-|--------|----------|----------|
-| Até R$ 7.640,00 | 0% (isento) | R$ 0,00 |
-| R$ 7.640,01 a R$ 9.922,28 | 7,5% | R$ 573,06 |
-| R$ 9.922,29 a R$ 13.167,00 | 15% | R$ 1.317,23 |
-| R$ 13.167,01 a R$ 16.380,38 | 22,5% | R$ 2.304,76 |
-| Acima de R$ 16.380,38 | 27,5% | R$ 3.123,78 |
+| Sistema | Arquivo |
+|---|---|
+| macOS (Apple Silicon) | `calculador-de-plr_darwin_arm64.tar.gz` |
+| macOS (Intel) | `calculador-de-plr_darwin_amd64.tar.gz` |
+| Linux x86-64 | `calculador-de-plr_linux_amd64.tar.gz` |
+| Linux ARM64 | `calculador-de-plr_linux_arm64.tar.gz` |
+| Windows x86-64 | `calculador-de-plr_windows_amd64.zip` |
+| Windows ARM64 | `calculador-de-plr_windows_arm64.zip` |
 
-### A partir de Maio/2025 ✅ (padrão)
+macOS e Linux, em uma linha:
 
-| Faixa | Alíquota | Dedução |
-|--------|----------|----------|
-| Até R$ 8.214,40 | 0% (isento) | R$ 0,00 |
+```sh
+curl -fsSL "https://github.com/diillson/calculador-de-plr/releases/latest/download/calculador-de-plr_$(uname -s | tr A-Z a-z)_$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/').tar.gz" | tar -xz
+./calculador-de-plr --version
+```
+
+Windows (PowerShell):
+
+```powershell
+iwr https://github.com/diillson/calculador-de-plr/releases/latest/download/calculador-de-plr_windows_amd64.zip -OutFile plr.zip
+Expand-Archive plr.zip -DestinationPath . -Force
+.\calculador-de-plr.exe --version
+```
+
+Cada release traz um `checksums.txt` (SHA-256) e atestado de procedência do build
+(`gh attestation verify <arquivo> --repo diillson/calculador-de-plr`).
+
+> No macOS, se o sistema bloquear o binário baixado pelo navegador, rode
+> `xattr -d com.apple.quarantine ./calculador-de-plr`.
+
+### Com Go
+
+```sh
+go install github.com/diillson/calculador-de-plr@latest
+```
+
+## Uso
+
+### Modo perguntas
+
+Rode sem nenhuma flag e responda:
+
+```text
+$ calculador-de-plr
+
+ ▍ CALCULADOR DE PLR
+   Responda as perguntas. Valores como 7000 ou 7.000,50.
+
+   › Salário base: 7000
+   › Multiplicador da PLR (quantidade de salários): 2
+   › Participação/atingimento em %: 83
+   › Meses trabalhados (1 a 12): 12
+   › Teve aumento no ano? MÊS:NOVO_SALÁRIO, ex.: 7:8500 ou jul:10% (Enter = não):
+   › PLR já recebida neste ano (Enter = nenhuma):
+   › Pensão alimentícia sobre a PLR (Enter = nenhuma):
+   › Tabela: 1) atual, maio/2025+  2) fev/2024 a abr/2025  3) mai/2023 a jan/2024 (Enter = 1):
+```
+
+### Com flags
+
+```text
+$ calculador-de-plr -s 7000 -m 2 -p 83 -t 12
+
+ ▍ CALCULADOR DE PLR
+   Tabela IR-PLR: A partir de maio/2025 · MP 1.294/2025, convertida na Lei 15.191/2025
+
+   Salário ....................... R$ 7.000,00
+   Multiplicador ................. 2×
+   Participação .................. 83%
+   Meses trabalhados ............. 12/12
+   ────────────────────────────────────────────────
+   PLR bruta ..................... R$ 11.620,00
+   Faixa ......................... 3ª · 15%
+   Parcela a deduzir ............. R$ 1.360,25
+   Imposto de renda retido ....... R$ 382,75
+   Alíquota efetiva .............. 3,29%
+   ────────────────────────────────────────────────
+   PLR LÍQUIDA ................... R$ 11.237,25
+
+   Faltam R$ 1.547,01 na base para a faixa de 22,5%.
+```
+
+| Flag | O que é |
+|---|---|
+| `-s`, `--salario` | Salário base |
+| `-m`, `--multiplicador` | Multiplicador da PLR (quantidade de salários) |
+| `-p`, `--participacao` | Participação/atingimento em % (`83` ou `0,83`) |
+| `-t`, `--meses` | Meses trabalhados no período, de 1 a 12 (padrão: 12) |
+| `--aumento` | Aumento de salário no ano: `MÊS:NOVO_SALÁRIO` ou `MÊS:%` (`jul:8500`, `7:10%`); pode repetir |
+| `--criterio` | Salário usado quando houve aumento: `proporcional` (padrão), `final` ou um mês de referência (`set`, `9`) |
+| `--inicio` | Primeiro mês trabalhado (padrão: os últimos `-t` meses do ano) |
+| `--fixo` | Parcela fixa somada à PLR (proporcional aos meses) |
+| `--bruto` | PLR bruta já conhecida; dispensa `-s`, `-m`, `-p` e `-t` |
+| `--ja-recebido` | PLR já recebida da mesma empresa no ano (antecipação) |
+| `--ir-retido` | Imposto já retido sobre a PLR já recebida |
+| `--pensao` | Pensão alimentícia sobre a PLR (dedutível da base) |
+| `--tabela` | Vigência da tabela: `atual`, `2025-05`, `2024-02` ou `2023-05` |
+| `--json` | Imprime o resultado completo em JSON |
+| `--cor` | Cores na saída: `auto`, `sempre` ou `nunca` (respeita `NO_COLOR`) |
+
+Mais exemplos:
+
+```sh
+# Segunda parcela, somando a antecipação que já foi paga no ano
+calculador-de-plr --bruto 12000 --ja-recebido 8000 --ir-retido 0
+
+# Valores no formato brasileiro, com pensão, saída em JSON para scripts
+calculador-de-plr -s 7.000,50 -m 2,2 -p 90 -t 10 --pensao 1500 --json
+
+# Tabelas de IR da PLR (todas, ou uma vigência)
+calculador-de-plr tabela
+calculador-de-plr tabela 2024-02 --json
+```
+
+### Teve aumento de salário no meio do ano?
+
+Informe o salário do começo do ano em `-s` e o aumento em `--aumento`:
+
+```text
+$ calculador-de-plr -s 7000 -m 2 -p 83 --aumento jul:8500
+
+   Critério do salário ........... Proporcional aos meses de cada salário
+     jan a jun (6 meses) ......... R$ 7.000,00  →  R$ 5.810,00
+     jul a dez (6 meses) ......... R$ 8.500,00  →  R$ 7.055,00
+   ────────────────────────────────────────────────
+   PLR bruta ..................... R$ 12.865,00
+   ...
+   PLR LÍQUIDA ................... R$ 12.295,50
+
+   Como ficaria em cada critério (confira qual o seu acordo usa):
+   ● Proporcional aos meses de cada salário   R$ 12.295,50 líquidos  ·  R$ 12.865,00 brutos
+     Salário do último mês trabalhado         R$ 13.283,03 líquidos  ·  R$ 14.110,00 brutos
+```
+
+Cada acordo define qual salário vale, então o programa mostra os critérios lado a lado e você escolhe com `--criterio`:
+
+| Critério | O que considera |
+|---|---|
+| `proporcional` (padrão) | Cada mês trabalhado conta com o salário daquele mês |
+| `final` | O salário do último mês trabalhado vale para o período todo |
+| mês de referência (`set`, `9`…) | O salário que estava em vigor naquele mês |
+
+O aumento pode ser o novo salário (`jul:8500`) ou um percentual sobre o salário vigente (`jul:10%`). Para mais de um aumento, repita a flag ou separe com ponto e vírgula: `--aumento "abr:8000; out:10%"`.
+
+**Como os números são lidos.** `7000`, `7.000`, `7.000,50` e `7000.50` são aceitos. Havendo vírgula, ela é o separador decimal. Um ponto seguido de exatamente três dígitos é lido como milhar (`7.000` = sete mil); qualquer outro ponto é decimal (`1.5`). Na participação, valores até `1` são frações (`0,83` = 83%).
+
+> A flag antiga `--periodo` (`maio-mais`, `jan-abr`) continua funcionando como apelido de `--tabela`.
+
+## Como o cálculo é feito
+
+```text
+PLR bruta       = (salário × multiplicador × participação + parcela fixa) × meses ÷ 12
+                  com aumento no ano, no critério proporcional:
+                  soma, mês a mês, de salário do mês × multiplicador × participação ÷ 12
+base de cálculo = PLR bruta + PLR já recebida no ano − pensão alimentícia
+imposto do ano  = base × alíquota − parcela a deduzir      (nunca menor que zero)
+imposto retido  = imposto do ano − imposto já retido no ano
+PLR líquida     = PLR bruta − imposto retido
+```
+
+A PLR é tributada **exclusivamente na fonte**, separada dos demais rendimentos, por uma tabela anual própria (Lei 10.101/2000, art. 3º, §§ 5º a 11). O imposto incide sobre o total de PLR pago pela mesma empresa no ano-calendário, por isso a antecipação entra na base da segunda parcela.
+
+### Tabela em vigor: PLR paga a partir de maio/2025
+
+| PLR no ano | Alíquota | Parcela a deduzir |
+|---|---|---|
+| Até R$ 8.214,40 | isento | R$ 0,00 |
 | R$ 8.214,41 a R$ 9.922,28 | 7,5% | R$ 616,08 |
 | R$ 9.922,29 a R$ 13.167,00 | 15% | R$ 1.360,25 |
 | R$ 13.167,01 a R$ 16.380,38 | 22,5% | R$ 2.347,78 |
 | Acima de R$ 16.380,38 | 27,5% | R$ 3.166,80 |
 
-## 🛠 Tecnologias Usadas
+Base legal: MP 1.294/2025, convertida na Lei 15.191/2025. Esta continua sendo a tabela aplicada em 2026: a Lei 15.270/2025 (isenção para quem ganha até R$ 5.000 por mês) alterou as tabelas mensal e anual dos rendimentos comuns, não a tabela exclusiva da PLR.
 
-- **[Cobra](https://github.com/spf13/cobra)**: Uma biblioteca para criar CLIs poderosas.
-- **[Logrus](https://github.com/sirupsen/logrus)**: Uma ferramenta de logging com superpoderes.
-- **Go Padrão**: Para todas as outras coisas que tornam esse app possível.
+As vigências anteriores também estão disponíveis em `--tabela`:
 
-## 🏗 Como Montar seu Ambiente
+| ID | Vigência | Isenção até | Base legal |
+|---|---|---|---|
+| `2025-05` (atual) | 01/05/2025 em diante | R$ 8.214,40 | Lei 15.191/2025 |
+| `2024-02` | 01/02/2024 a 30/04/2025 | R$ 7.640,80 | Lei 14.848/2024 |
+| `2023-05` | 01/05/2023 a 31/01/2024 | R$ 7.407,11 | Lei 14.663/2023 |
 
-Você vai precisar do Go (1.24+), Git e uma xícara de café (ou chá, se preferir).
+> Este programa é uma simulação. As regras de PLR (multiplicador, parcela fixa, tetos, proporcionalidade) variam conforme o acordo ou a convenção coletiva de cada categoria. Confira sempre com o seu holerite.
 
-### 📋 Passo a Passo para a Diversão
+## Desenvolvimento
 
-1. **Clone este repositório:**
-   ```sh
-   git clone https://github.com/diillson/calculador-de-plr.git
-   ```
-2. **Entre no nosso mundo:**
-   ```sh
-   cd calculador-de-plr
-   ```
-   (Isso é onde a mágica começa.)
-
-3. **Compile o projeto:**
-   ```sh
-   go build -o plr_calculator ./cmd
-   ```
-   (E veja o `plr_calculator` ganhar vida!)
-
-4. **Teve problemas ou dificuldades no build? Relaxa tenho a solução para você :**
-   ```sh
-   Acesse o link: https://github.com/diillson/calculador-de-plr/releases
-   na ultima Release, terá já buildado pelo workflow,versões para Mac(Darwin), Linux e Windows.
-   Basta baixar, extrair e executar em seu terminal Linux e Mac ou Prompt/PowerShell sendo Windows.
-       
-   Obs: no Linux e Mac será necessário permitir a execução do binário, basta passar o comando: chmod +x *
-   caso abrir a mensagem de que o binario não pode ser executado por não haver desenvolvedor declarado,
-   basta clicar com o botao direito e mandar executar com o seu terminal de preferencia,
-   com isso nas proximas execuções poderá chamar o binario direto pelo terminal.
-   ```
-   (E veja o `plr_calculator` ganhar vida!)
-
-## 🚀 Decolando com o Aplicativo
-
-Depois de compilar, só rodar:
-
-### 🚀 Uso de Flags!
-
-Você pode usar as seguintes flags para fornecer dados ao aplicativo:
-
-    --salario ou -s: Define o salário do funcionário.
-    --multiplicador ou -m: Especifica o multiplicador da PLR.
-    --participacao ou -p: Define a porcentagem de participação nos lucros.
-    --meses ou -t: Informa o número de meses trabalhados.
-    --periodo: Escolhe a tabela IRPF: jan-abr ou maio-mais (padrão).
-
-### Exemplo de Uso com Flags
-
-**Usando tabela Maio+/2025 (padrão):**
-```sh
-./plr_calculator -s 7000 -m 2 -p 83 -t 12
-```
-
-**Usando tabela Janeiro-Abril/2025:**
-```sh
-./plr_calculator -s 7000 -m 2 -p 83 -t 12 --periodo jan-abr
-```
-
-**Forma curta:**
-```sh
-./plr_calculator --salario 7000 --multiplicador 2 --participacao 83 --meses 12 --periodo maio-mais
-```
-
-### **Usando --help**
-
-Quer saber mais sobre as flags? Simples! Use a flag --help para obter uma descrição detalhada de todas as oqções disponíveis:
+Requisitos: Go 1.27 ou mais novo e `make`.
 
 ```sh
-./plr_calculator --help
+git clone https://github.com/diillson/calculador-de-plr.git
+cd calculador-de-plr
+
+make build      # compila a CLI para esta máquina
+make testar     # go vet + testes com detector de corrida
+make lint       # gofmt + golangci-lint
+make servir     # compila o WebAssembly e serve a interface web em http://localhost:8080
+make dist       # pacotes de release de todas as plataformas em dist/
 ```
 
-### **Usando de forma interativa**
+### Estrutura
 
-```sh
-./plr_calculator
+```text
+main.go              entrada da CLI
+internal/plr/        núcleo: tabelas, cálculo e formatação (só biblioteca padrão)
+internal/cli/        linha de comando (Cobra), modo perguntas e saída
+cmd/wasm/            ponte que expõe o núcleo e a CLI ao navegador
+web/                 interface web (HTML, CSS e JavaScript puros)
 ```
 
-E seguir o que a tela te diz. Você poderá escolher o período da tabela IRPF:
+A interface web não reimplementa nenhuma regra: o formulário monta os mesmos argumentos da linha de comando e chama a CLI compilada para WebAssembly. Para atualizar uma tabela, basta editar `internal/plr/tabelas.go`; os testes conferem se as parcelas a deduzir são coerentes com as faixas.
 
-```
-Digite o salário: 7000
-Digite o multiplicador da PLR: 2
-Digite a porcentagem de participação nos lucros: 83
-Digite o número de meses trabalhados: 12
-Escolha o período da tabela IRPF:
-1) Janeiro a Abril/2025
-2) A partir de Maio/2025 (padrão)
-Digite sua escolha (1 ou 2): 2
-```
+### Automação
 
-## 🤤 Contribuições são Super Bem-vindas
+| Workflow | Quando roda | O que faz |
+|---|---|---|
+| `ci.yaml` | push em `develop` e pull requests | testes, lint, binários de todas as plataformas e site; em `develop`, abre o PR para `main` |
+| `release.yaml` | push em `main` | mantém o PR de release (Release Please) e, quando ele é mergeado, anexa os binários, o `checksums.txt` e o atestado de procedência |
+| `pages.yaml` | push em `main` | compila o WebAssembly e publica a interface web no GitHub Pages |
 
-Tem uma ideia brilhante? Encontrou um bugzinho? Contribuições são o coração do open source. Confira as `CONTRIBUTING.md` para saber como fazer parte desta aventura.
+As mensagens de commit seguem [Conventional Commits](https://www.conventionalcommits.org/pt-br/), que é de onde o Release Please tira a versão e o changelog.
 
-## 📄 Licença
+## Contribuindo
 
-Este tesouro está sob a licença [MIT](https://github.com/diillson/calculador-de-plr/blob/main/LICENSE). Veja `LICENSE` para detalhes.
+Ideias, correções e atualizações de tabela são bem-vindas: veja o [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## 📺 Aprenda Mais
+## Licença
 
-Quer aprender mais sobre PLR, Go ou como criamos este app? Dá uma olhada nestes recursos:
-
-- [Documentação do Go](https://golang.org/doc/)
-- [Guia do Cobra](https://github.com/spf13/cobra#readme)
-- [Tutoriais sobre PLR](#)
-
----
-
-💡 **Dica Pro**: Explore o código, brinque com ele, quebre coisas e conserte-as. É a melhor maneira de aprender!
-
----
-
-Espero que se divirta tanto explorando este projeto quanto eu me diverti criando-o. Qualquer coisa, estamos aqui! 🌈
+[MIT](LICENSE).

@@ -1,88 +1,78 @@
-name: Go Build and Release
+name: Release
 
 on:
   push:
-    branches:
-      - main
-  pull_request:
-    branches:
-      - main
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag já existente para (re)gerar e anexar os binários, ex.: v2.0.0"
+        required: true
+
+permissions:
+  contents: read
 
 jobs:
-  build:
-    name: Build
+  # Mantém o PR de release (changelog + versão) e, quando ele é mergeado,
+  # cria a tag e a release no GitHub.
+  release-please:
+    name: Release Please
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        go-version: [1.24.7]
-        os: [linux, windows, darwin]
+    outputs:
+      criada: ${{ steps.rp.outputs.release_created }}
+      tag: ${{ steps.rp.outputs.tag_name }}
     steps:
-      - uses: actions/checkout@v3
-        with:
-          fetch-depth: 0
-
-      - name: Set up Go
-        uses: actions/setup-go@v4
-        with:
-          go-version: ${{ matrix.go-version }}
-
-      - name: List files in the current directory
-        run: ls -lah
-
-      - name: Build
-        run: env GOOS=${{ matrix.os }} GOARCH=amd64 go build -v -o calculador-de-plr-${{ matrix.os }} .
-
-      - name: Upload Artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: calculador-de-plr-${{ matrix.os }}
-          path: calculador-de-plr-${{ matrix.os }}
-
-  release:
-    needs: build
-    runs-on: ubuntu-latest
-#    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    steps:
-      - name: Download Artifacts
-        uses: actions/download-artifact@v4
-        with:
-          path: .
-
-      - name: List files in the current directory
-        run: ls -lah
-
-      - name: Zip the build directories
-        run: |
-          zip -r calculador-de-plr-darwin.zip calculador-de-plr-darwin || true
-          zip -r calculador-de-plr-linux.zip calculador-de-plr-linux || true
-          zip -r calculador-de-plr-windows.zip calculador-de-plr-windows || true
-
-      - name: List files in the current directory
-        run: ls -lah
-
-      - name: Create Release
-        uses: google-github-actions/release-please-action@v4
-        id: create_release
+      - uses: googleapis/release-please-action@v5
+        id: rp
         with:
           token: ${{ secrets.REPO_TOKEN }}
           release-type: go
-          package-name: "calculador-de-plr"
 
-      - name: Install GitHub CLI
+  binarios:
+    name: Binários da release
+    needs: [release-please]
+    if: always() && (github.event_name == 'workflow_dispatch' || needs.release-please.outputs.criada == 'true')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      TAG: ${{ inputs.tag || needs.release-please.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Testes
+        run: make testar
+      - name: Binários de todas as plataformas
+        run: make dist VERSION="$TAG"
+      - name: O binário gerado funciona
         run: |
-          sudo apt-get update
-          sudo apt-get install -y gh
-
-      - name: Upload Artifact to Release
-        run: |
-          LATEST_TAG=$(gh release list -L 1 --repo ${{ github.repository }} | cut -f1)
-          ASSETS=$(gh release view $LATEST_TAG --repo ${{ github.repository }} --json assets -q '.assets[].name')
-          for file in *.zip; do
-            if echo "$ASSETS" | grep -q "^${file}$"; then
-              echo "Asset ${file} already exists in the release. Skipping upload."
-            else  
-              gh release upload $LATEST_TAG "$file" --repo ${{ github.repository }}
-            fi
-          done
+          tar -xzf dist/calculador-de-plr_linux_amd64.tar.gz -C "$RUNNER_TEMP"
+          test "$("$RUNNER_TEMP/calculador-de-plr" --version)" = "calculador-de-plr $TAG"
+      - name: Atestado de procedência
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: |
+            dist/*.tar.gz
+            dist/*.zip
+      - name: Anexa os pacotes à release
         env:
-          GITHUB_TOKEN: ${{ secrets.REPO_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" dist/* --clobber --repo "$GITHUB_REPOSITORY"
+
+  # Republica o site para que ele mostre a versão recém-lançada.
+  site:
+    name: Site
+    needs: [release-please, binarios]
+    if: needs.release-please.outputs.criada == 'true'
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/pages.yaml

@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Calculador de PLR — quanto cai na conta</title>
+<meta name="description" content="Calcule quanto da sua PLR cai na conta: bruto, imposto de renda retido na fonte pela tabela vigente e líquido. Considera aumento de salário no meio do ano, antecipação e pensão.">
+<meta name="theme-color" content="#05050C">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2305050C'/%3E%3Ccircle cx='16' cy='16' r='7' fill='none' stroke='%23FF8A3D' stroke-width='3'/%3E%3Ccircle cx='25' cy='8' r='3' fill='%233DFFA0'/%3E%3Ccircle cx='7' cy='24' r='2.5' fill='%238B5CFF'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
+
+<div id="carga" role="status">
+  <div class="carga-caixa"><div class="anel"></div><p id="carga-texto">Preparando a calculadora…</p></div>
+</div>
+
+<header class="topo">
+  <h1>Calculador de PLR</h1>
+  <p class="selo-topo"><b></b><span id="tabela-vigente">tabela em vigor</span></p>
+  <p class="chamada">Descubra quanto da sua PLR cai na conta, com o imposto de renda da tabela atual.</p>
+  <nav id="nav" aria-label="Seções">
+    <button data-vista="calcular" aria-current="page">Calculadora</button>
+    <button data-vista="simular">Simulações</button>
+    <button data-vista="tabelas">Tabelas de IR</button>
+    <button data-vista="terminal">Terminal</button>
+    <button data-vista="baixar">Baixar</button>
+  </nav>
+</header>
+
+<button class="pilula-resumo" id="resumo-barra" title="Voltar para a calculadora" hidden></button>
+
+<main>
+  <!-- ================= CALCULADORA ================= -->
+  <section class="vista" id="vista-calcular">
+    <div class="duas">
+      <form class="cartao" id="formulario" autocomplete="off" onsubmit="return false">
+        <h2 class="titulo-cartao">Parâmetros</h2>
+
+        <div class="segmentado" role="tablist" aria-label="Como calcular">
+          <button type="button" role="tab" data-modo="formula" aria-selected="true">Calcular pelo salário</button>
+          <button type="button" role="tab" data-modo="bruto" aria-selected="false">Já sei o valor bruto</button>
+        </div>
+
+        <div id="grupo-formula">
+          <label class="bloco">
+            <span class="rot">Salário <small id="salario-ajuda">bruto mensal</small></span>
+            <span class="campo grande"><i>R$</i><input id="f-salario" inputmode="decimal" placeholder="0,00"></span>
+          </label>
+
+          <div class="bloco">
+            <span class="rot">Multiplicador <small>quantos salários o acordo paga</small></span>
+            <div class="chips" id="chips-mult">
+              <button type="button" data-mult="0,5"><small>meio</small><b>0,5x</b></button>
+              <button type="button" data-mult="1"><small>um</small><b>1x</b></button>
+              <button type="button" data-mult="1,5"><small>um e meio</small><b>1,5x</b></button>
+              <button type="button" data-mult="2"><small>dois</small><b>2x</b></button>
+              <button type="button" data-mult="2,5"><small>dois e meio</small><b>2,5x</b></button>
+              <button type="button" data-mult="3"><small>três</small><b>3x</b></button>
+              <button type="button" data-mult="4"><small>quatro</small><b>4x</b></button>
+              <label class="chip-outro"><small>outro</small><input id="f-multiplicador" inputmode="decimal" placeholder="…" aria-label="Outro multiplicador"></label>
+            </div>
+          </div>
+
+          <div class="bloco">
+            <span class="rot"><label for="r-participacao">Participação <small>quanto das metas foi atingido</small></label>
+              <span class="campo mini"><input id="f-participacao" inputmode="decimal" aria-label="Participação em %"><i>%</i></span></span>
+            <input type="range" id="r-participacao" min="0" max="150" step="1">
+            <div class="escala"><span>0</span><span>50</span><span>100</span><span>150</span></div>
+          </div>
+
+          <div class="bloco">
+            <span class="rot"><label for="r-meses">Meses trabalhados <small id="periodo-rotulo">o ano inteiro</small></label><b class="leitura" id="meses-valor">12/12</b></span>
+            <input type="range" id="r-meses" min="1" max="12" step="1">
+            <div class="escala"><span>01</span><span>04</span><span>08</span><span>12</span></div>
+            <label class="linha-extra" id="linha-inicio" hidden>
+              <span>Primeiro mês trabalhado</span>
+              <select id="f-inicio"></select>
+            </label>
+          </div>
+
+          <div class="alternar">
+            <label class="linha-chave">
+              <span>Tive aumento de salário no ano<small>Promoção, dissídio, reajuste…</small></span>
+              <input type="checkbox" class="chave" id="c-aumento">
+            </label>
+            <div class="gaveta" id="bloco-aumento" hidden>
+              <div id="lista-aumentos"></div>
+              <button type="button" class="link" id="b-mais-aumento">+ adicionar outro aumento</button>
+              <p class="pergunta">Qual salário o seu acordo usa?</p>
+              <div class="opcoes" id="opcoes-criterio" role="radiogroup">
+                <label><input type="radio" name="criterio" value="proporcional"><span><b>Cada mês com o seu salário</b><small>Os meses antes do aumento contam com o salário antigo</small></span></label>
+                <label><input type="radio" name="criterio" value="final"><span><b>O salário final</b><small>O salário do último mês vale para o ano todo</small></span></label>
+                <label><input type="radio" name="criterio" value="mes"><span><b>O salário de um mês de referência</b><small>Vale o que estava em vigor em <select id="f-mesref" aria-label="Mês de referência"></select></small></span></label>
+              </div>
+              <p class="nota">Está na convenção ou no regulamento da PLR. Na dúvida, compare os valores no resumo.</p>
+            </div>
+          </div>
+        </div>
+
+        <div id="grupo-bruto" hidden>
+          <label class="bloco">
+            <span class="rot">Valor bruto desta parcela <small>antes do imposto</small></span>
+            <span class="campo grande"><i>R$</i><input id="f-bruto" inputmode="decimal" placeholder="0,00"></span>
+          </label>
+        </div>
+
+        <div class="alternar">
+          <label class="linha-chave">
+            <span>Já recebi uma parte este ano<small>Antecipação ou primeira parcela, da mesma empresa</small></span>
+            <input type="checkbox" class="chave" id="c-recebido">
+          </label>
+          <div class="gaveta par" id="bloco-recebido" hidden>
+            <label><span>Quanto já recebeu (bruto)</span><span class="campo"><i>R$</i><input id="f-jaRecebido" inputmode="decimal" placeholder="0,00"></span></label>
+            <label><span>Imposto já descontado</span><span class="campo"><i>R$</i><input id="f-irRetido" inputmode="decimal" placeholder="0,00"></span></label>
+          </div>
+        </div>
+
+        <div class="alternar">
+          <label class="linha-chave">
+            <span>Pago pensão alimentícia sobre a PLR<small>O valor é abatido antes do imposto</small></span>
+            <input type="checkbox" class="chave" id="c-pensao">
+          </label>
+          <div class="gaveta par" id="bloco-pensao" hidden>
+            <label><span>Valor da pensão</span><span class="campo"><i>R$</i><input id="f-pensao" inputmode="decimal" placeholder="0,00"></span></label>
+          </div>
+        </div>
+
+        <details class="mais">
+          <summary>Mais opções</summary>
+          <div class="gaveta par">
+            <label id="linha-fixo"><span>Parcela fixa do acordo</span><span class="campo"><i>R$</i><input id="f-fixo" inputmode="decimal" placeholder="0,00"></span></label>
+            <label><span>Tabela de imposto</span><select id="f-tabela"></select></label>
+          </div>
+        </details>
+
+        <p class="rodape-cartao"><button type="button" class="link" id="b-limpar">Recomeçar com o exemplo</button><button type="button" class="link" id="b-link">Copiar link deste cálculo</button></p>
+      </form>
+
+      <aside class="cartao resultado" id="resultado" aria-live="polite">
+        <h2 class="titulo-cartao">Resumo</h2>
+
+        <div class="palco">
+          <canvas id="fluxo" aria-label="Fluxo da PLR: os meses do ano formam o valor bruto, que se divide em líquido e imposto"></canvas>
+          <div id="fluxo-dica" class="dica-flutuante" hidden></div>
+        </div>
+
+        <div class="par-valor"><span>Valor bruto</span><b id="v-bruto">R$ —</b></div>
+
+        <div class="heroi">
+          <span class="sobre">Você recebe</span>
+          <output id="v-liquido" class="numerao">R$ —</output>
+          <i class="risco"></i>
+          <p id="resumo" class="resumo"></p>
+          <p id="erro" class="aviso" hidden></p>
+        </div>
+
+        <div class="divisao" id="divisao" role="img" aria-label="Divisão da PLR bruta"></div>
+        <div class="legenda" id="divisao-legenda"></div>
+
+        <div class="caixa" id="cartao-conta">
+          <dl class="conta" id="conta"></dl>
+        </div>
+        <p class="nota centro" id="proxima"></p>
+
+        <div class="caixa" id="cartao-criterios" hidden>
+          <h3>Compare os critérios de salário</h3>
+          <div class="criterios" id="criterios"></div>
+        </div>
+      </aside>
+    </div>
+
+    <div class="cartao memoria">
+      <div class="memoria-texto">
+        <span class="icone-info" aria-hidden="true">i</span>
+        <p>O imposto da PLR é retido na fonte por uma <b>tabela própria</b>, separada do salário, e incide sobre tudo o que a mesma empresa pagou de PLR no ano. Esta é uma estimativa: multiplicador, parcela fixa e critério de salário mudam de acordo para acordo.</p>
+      </div>
+      <div class="memoria-linha">
+        <span class="rotulo-mini">Memória de cálculo</span>
+        <code id="formula">PLR = salário × multiplicador × participação × meses ÷ 12</code>
+      </div>
+      <div class="memoria-linha">
+        <span class="rotulo-mini">No terminal</span>
+        <code id="comando"></code>
+        <span class="acoes"><button class="botao" id="b-copiar">Copiar</button><button class="botao" id="b-rodar">Executar ▸</button></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= SIMULAÇÕES ================= -->
+  <section class="vista" id="vista-simular" hidden>
+    <div class="grade-cartoes">
+      <div class="cartao largo">
+        <h2 class="titulo-cartao">Em que faixa você cai</h2>
+        <div class="trilho" id="trilho"></div>
+        <div class="rolagem">
+          <table class="dados" id="composicao">
+            <thead><tr><th>Faixa da tabela (R$)</th><th>Alíquota</th><th>Sua base nessa faixa</th><th>Imposto</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p class="nota">O imposto é progressivo: cada pedaço da PLR paga só a alíquota da faixa em que está.</p>
+      </div>
+
+      <div class="cartao" id="cartao-ano">
+        <h2 class="titulo-cartao">Seu salário ao longo do ano</h2>
+        <div class="ano" id="ano"></div>
+        <p class="nota" id="ano-legenda"></p>
+      </div>
+
+      <div class="cartao">
+        <h2 class="titulo-cartao">Quanto sobra conforme a PLR cresce</h2>
+        <div class="grafico-envelope">
+          <svg id="grafico" viewBox="0 0 560 320" role="img" aria-label="Líquido e imposto em função da PLR bruta"></svg>
+          <div id="dica" class="dica-flutuante" hidden></div>
+        </div>
+        <div class="legenda">
+          <span><i class="cor-liq"></i>Líquido</span><span><i class="cor-ir"></i>Imposto</span><span><i class="tracejado"></i>Mudança de faixa</span>
+        </div>
+      </div>
+
+      <div class="cartao largo" id="cartao-meses">
+        <h2 class="titulo-cartao">E se fossem mais ou menos meses?</h2>
+        <div class="rolagem">
+          <table class="dados" id="meses-tabela">
+            <thead><tr><th>Meses trabalhados</th><th>Bruta</th><th>Imposto</th><th>Líquida</th><th aria-hidden="true"></th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= TABELAS ================= -->
+  <section class="vista" id="vista-tabelas" hidden>
+    <div class="estreito">
+      <div class="segmentado" id="tabelas-abas" role="tablist" aria-label="Vigência"></div>
+      <div class="cartao" id="tabelas-conteudo"></div>
+      <div class="cartao texto">
+        <h2 class="titulo-cartao">Como o imposto da PLR funciona</h2>
+        <p>A PLR é tributada <b>só na fonte</b>, separada do salário, por uma tabela anual própria (Lei 10.101/2000).</p>
+        <p>O imposto incide sobre <b>tudo o que a mesma empresa pagou de PLR no ano</b>. Por isso a segunda parcela costuma vir com mais desconto: ela soma a antecipação.</p>
+        <p>A isenção de R$ 5.000 por mês, em vigor desde 2026, vale para o salário. A tabela da PLR continua sendo a de maio de 2025.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= TERMINAL ================= -->
+  <section class="vista" id="vista-terminal" hidden>
+    <div class="estreito largo-max">
+      <div class="janela" id="terminal">
+        <div class="janela-barra"><i></i><i></i><i></i><span>calculador-de-plr</span></div>
+        <pre id="terminal-saida" tabindex="0" aria-label="Saída do terminal"></pre>
+        <form id="terminal-form" autocomplete="off">
+          <label for="terminal-entrada" id="terminal-prompt">❯</label>
+          <input id="terminal-entrada" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Linha de comando">
+        </form>
+      </div>
+      <div class="sugestoes" id="sugestoes">
+        <span>Experimente:</span>
+        <button class="botao" data-cmd="calculador-de-plr">Modo perguntas</button>
+        <button class="botao" data-cmd="calculador-de-plr -s 7000 -m 2 -p 83 --aumento jul:8500">Com aumento em julho</button>
+        <button class="botao" data-cmd="calculador-de-plr tabela atual">Tabela atual</button>
+        <button class="botao" data-cmd="calculador-de-plr --help">Ajuda</button>
+        <button class="botao" data-cmd="clear">Limpar</button>
+      </div>
+      <p class="nota">Este é o mesmo programa da versão para terminal, rodando dentro do navegador. ↑ e ↓ percorrem o histórico; Ctrl+C cancela as perguntas.</p>
+    </div>
+  </section>
+
+  <!-- ================= BAIXAR ================= -->
+  <section class="vista" id="vista-baixar" hidden>
+    <div class="estreito largo-max">
+      <div class="cartao">
+        <h2 class="titulo-cartao">Baixar para o seu computador <small id="baixar-versao"></small></h2>
+        <p class="nota topo">Um arquivo só, sem instalação. Funciona sem internet.</p>
+        <div class="downloads" id="downloads"></div>
+      </div>
+      <div class="cartao">
+        <h2 class="titulo-cartao">Instalar pelo terminal</h2>
+        <div class="segmentado pequeno" id="instalar-abas" role="tablist"></div>
+        <pre id="instalar-codigo" class="codigo"></pre>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <p>Simulação pela tabela de tributação exclusiva da PLR (Lei 10.101/2000). Confira sempre com o seu holerite. Nada do que você digita sai do seu navegador.</p>
+  <p><span id="versao-app"></span> · <a href="https://github.com/diillson/calculador-de-plr" rel="noopener">código aberto no GitHub ↗</a></p>
+</footer>
+
+<script src="wasm_exec.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -19,3 +19,13 @@
 
 # Go workspace file
 go.work
+
+# Gerados pelo Makefile
+/calculador-de-plr
+/dist/
+/cobertura.out
+/web/plr.wasm
+/web/wasm_exec.js
+
+# Sistema e IDE
+.DS_Store
