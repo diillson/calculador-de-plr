@@ -253,3 +253,43 @@ func TestAumentoNoModoInterativo(t *testing.T) {
 		t.Errorf("validar critério: %q %v", arg, err)
 	}
 }
+
+func TestMetasPelaLinhaDeComando(t *testing.T) {
+	saida, codigo := rodar(t, "", "-s", "7000", "-m", "2", "--meta", "lucro:40", "--meta", "vendas:25; qualidade:20x90")
+	if codigo != 0 {
+		t.Fatalf("código %d:\n%s", codigo, saida)
+	}
+	contem(t, saida, "83% · soma de 3 metas", "lucro", "40%", "18%", "peso 20% × 90% atingido",
+		"R$ 11.620,00", "R$ 11.237,25", "Memória de cálculo: PLR = salário × multiplicador × soma das metas")
+
+	saida, codigo = rodar(t, "", "-s", "7000", "-m", "2", "-p", "83", "--meta", "lucro:40")
+	if codigo == 0 {
+		t.Fatalf("participação total com metas deveria falhar:\n%s", saida)
+	}
+	contem(t, saida, "não as duas")
+
+	saida, codigo = rodar(t, "", "-s", "7000", "-m", "2", "--meta", "lucro")
+	if codigo == 0 {
+		t.Fatalf("meta sem valor deveria falhar:\n%s", saida)
+	}
+	contem(t, saida, "NOME:PONTOS")
+}
+
+func TestMetasNoModoInterativo(t *testing.T) {
+	// Enter na participação total leva à pergunta das metas.
+	saida, codigo := rodar(t, "7000\n2\n\nmeta ruim\nlucro:40; vendas:43\n12\n\n\n\n\n")
+	if codigo != 0 {
+		t.Fatalf("código %d:\n%s", codigo, saida)
+	}
+	contem(t, saida, "Metas separadas por", "NOME:PONTOS (lucro:40)", "83% · soma de 2 metas", "R$ 11.237,25")
+}
+
+func TestValidarRespostaDeMeta(t *testing.T) {
+	arg, valor, err := ValidarResposta("meta", " lucro:40; vendas:43 ")
+	if err != nil || arg != "lucro:40; vendas:43" || valor != 1 {
+		t.Errorf("ValidarResposta = %q, %v, %v", arg, valor, err)
+	}
+	if _, _, err := ValidarResposta("meta", "lucro:0"); err == nil {
+		t.Error("metas que somam zero deveriam ser recusadas")
+	}
+}

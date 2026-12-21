@@ -25,11 +25,11 @@ const periodo = (de, ate) => (de === ate ? MESES[de] : `${MESES[de]} a ${MESES[a
 
 const PADRAO = {
   modo: 'formula', salario: '7.000,00', multiplicador: '2', participacao: '83', meses: 12, inicio: 0,
-  fixo: '', bruto: '', tabela: '',
+  fixo: '', bruto: '', tabela: '', partModo: 'total', metas: [], metasPeso: false,
   aumentoOn: false, aumentos: [], criterio: 'proporcional', mesRef: 12,
   recebidoOn: false, jaRecebido: '', irRetido: '', pensaoOn: false, pensao: '',
 };
-const copiaPadrao = () => ({ ...PADRAO, aumentos: [] });
+const copiaPadrao = () => ({ ...PADRAO, aumentos: [], metas: [] });
 const estado = copiaPadrao();
 const CAMPOS_DINHEIRO = ['salario', 'fixo', 'bruto', 'jaRecebido', 'irRetido', 'pensao'];
 let tabelas = [];
@@ -63,6 +63,20 @@ const lerNumero = (texto) => { const r = chamar('numero', String(texto)); return
 
 const aumentosValidos = () => (estado.aumentoOn ? estado.aumentos.filter((a) => a.valor.trim()) : []);
 const inicioPadrao = () => 13 - estado.meses;
+
+// Metas preenchidas, já no formato que a CLI lê: NOME:PONTOS ou NOME:PESOxATINGIMENTO.
+function metasValidas() {
+  if (estado.partModo !== 'metas') return [];
+  const lista = [];
+  for (const m of estado.metas) {
+    const nome = m.nome.replace(/[:;]/g, ' ').trim();
+    const valor = estado.metasPeso
+      ? (m.peso.trim() && m.ating.trim() ? `${m.peso.trim()}x${m.ating.trim()}` : '')
+      : m.pontos.trim();
+    if (valor) lista.push(nome ? `${nome}:${valor}` : valor);
+  }
+  return lista;
+}
 const inicioEfetivo = () => (estado.meses === 12 ? 1 : estado.inicio || inicioPadrao());
 
 function argumentos() {
@@ -73,7 +87,8 @@ function argumentos() {
   } else {
     por('-s', estado.salario);
     por('-m', estado.multiplicador);
-    por('-p', estado.participacao);
+    if (estado.partModo === 'metas') for (const m of metasValidas()) a.push('--meta', m);
+    else por('-p', estado.participacao);
     a.push('-t', String(estado.meses));
     if (estado.meses < 12 && inicioEfetivo() !== inicioPadrao()) a.push('--inicio', String(inicioEfetivo()));
     const aumentos = aumentosValidos();
@@ -94,6 +109,7 @@ function faltaPreencher() {
   if (estado.modo === 'bruto') return estado.bruto.trim() ? '' : 'Informe o valor bruto da PLR para ver o resultado.';
   if (!estado.salario.trim()) return 'Informe o seu salário para ver o resultado.';
   if (!estado.multiplicador.trim()) return 'Informe o multiplicador da PLR.';
+  if (estado.partModo === 'metas') return metasValidas().length ? '' : 'Informe quanto ao menos uma meta somou.';
   if (!estado.participacao.trim()) return 'Informe a participação.';
   return '';
 }
@@ -156,11 +172,8 @@ function desenhar(r) {
   animar($('#v-bruto'), r.bruto, R);
   $('#resumo-barra').textContent = 'Você recebe ' + R(naConta);
   atualizarPilula();
-  $('#formula').textContent = e.bruto > 0
-    ? 'líquido = bruto − imposto da faixa (sobre o total do ano)'
-    : (e.aumentos && e.aumentos.length && r.criterio === 'proporcional'
-      ? 'PLR = soma de cada mês: salário do mês × multiplicador × participação ÷ 12'
-      : 'PLR = salário × multiplicador × participação × meses ÷ 12');
+  $('#formula').textContent = r.formula;
+  desenharMetas(r);
 
   const fatias = [['liq', 'Líquido', naConta], ['ir', 'Imposto', r.imposto], ['pen', 'Pensão', e.pensao]].filter((f) => f[2] > 0);
   $('#divisao').innerHTML = fatias.map((f) => `<i class="${f[0]}" style="flex-grow:${f[2]}"></i>`).join('');
@@ -186,6 +199,10 @@ function desenharConta(r, naConta) {
   if (e.bruto > 0) {
     linha('PLR bruta informada', R(r.bruto));
   } else {
+    if (r.metas && r.metas.length) {
+      linha('Participação', pct(r.participacaoPct), '', `soma de ${r.metas.length} ${r.metas.length === 1 ? 'meta' : 'metas'}`);
+      r.metas.forEach((m, k) => linha(escapar(m.nome || `Meta ${k + 1}`) + (m.peso ? ` · peso ${pct(m.peso)} × ${pct(m.atingimento)}` : ''), pct(m.pontos), 'sub'));
+    }
     const fator = `${numero.format(e.multiplicador)} × ${pct(r.participacaoPct)}`;
     const comAumento = e.aumentos && e.aumentos.length > 0;
     const fracao = e.meses < 12 ? ` × ${e.meses}/12` : '';
@@ -225,6 +242,16 @@ function desenharConta(r, naConta) {
   $('#proxima').textContent = r.proxima
     ? `Faltam ${R(r.proxima.falta)} na base para entrar na faixa de ${pct(r.proxima.aliquota)}.`
     : `Você está na última faixa: cada real a mais de PLR paga ${pct(r.aliquota)}.`;
+}
+
+// Barra colorida com o quanto cada meta soma até a participação final.
+function desenharMetas(r) {
+  const metas = r.metas || [];
+  const total = r.participacaoPct || 0;
+  $('#metas-total').textContent = metas.length ? pct(total) : '—';
+  const resto = Math.max(0, 100 - total);
+  $('#metas-barra').innerHTML = metas.map((m, k) => `<i style="--c:${CORES_TRECHO[k % CORES_TRECHO.length]};flex-grow:${m.pontos}" title="${escapar(m.nome || 'Meta ' + (k + 1))}: ${pct(m.pontos)}"></i>`).join('')
+    + (resto ? `<i class="resto" style="flex-grow:${resto}"></i>` : '');
 }
 
 function desenharCriterios(r) {
@@ -566,6 +593,30 @@ function refletirAumentos() {
     </div>`).join('');
 }
 
+// Troca as metas entre "soma X pontos" e "peso × atingido" sem perder o que já foi digitado.
+function converterMetas(paraPeso) {
+  for (const m of estado.metas) {
+    if (paraPeso) {
+      if (!m.peso.trim() && m.pontos.trim()) { m.peso = m.pontos; m.ating = '100'; }
+    } else {
+      const peso = lerNumero(m.peso), ating = lerNumero(m.ating);
+      if (m.peso.trim() && m.ating.trim() && peso !== null && ating !== null) m.pontos = numero.format((peso * ating) / 100);
+    }
+  }
+}
+
+function refletirMetas() {
+  const peso = estado.metasPeso;
+  const campo = (nome, valor, rotulo) => `<span class="campo"><input data-campo="${nome}" inputmode="decimal" value="${escapar(valor)}" placeholder="0" aria-label="${rotulo}"><i>%</i></span>`;
+  const cabecalho = `<div class="metas-cabecalho"><span>Meta</span>${peso ? '<span>Peso</span><span class="largo">Atingido</span>' : '<span>Soma</span>'}</div>`;
+  $('#lista-metas').innerHTML = cabecalho + estado.metas.map((m, i) => `<div class="meta" data-i="${i}">
+      <i class="cor" style="--c:${CORES_TRECHO[i % CORES_TRECHO.length]}"></i>
+      <input class="nome" data-campo="nome" value="${escapar(m.nome)}" placeholder="Meta ${i + 1}" maxlength="30" aria-label="Nome da meta ${i + 1}">
+      ${peso ? campo('peso', m.peso, 'Peso da meta em %') + '<span class="vezes">×</span>' + campo('ating', m.ating, 'Quanto da meta foi atingido em %') : campo('pontos', m.pontos, 'Quantos pontos percentuais a meta soma')}
+      <button type="button" class="remover" aria-label="Remover esta meta" title="Remover">×</button>
+    </div>`).join('');
+}
+
 function refletirEstado() {
   for (const c of [...CAMPOS_DINHEIRO, 'multiplicador', 'participacao']) $('#f-' + c).value = estado[c];
   const p = lerNumero(estado.participacao); if (p !== null) $('#r-participacao').value = p <= 1 ? p * 100 : p;
@@ -590,6 +641,14 @@ function refletirEstado() {
   }
   const ini = inicioEfetivo();
   $('#periodo-rotulo').textContent = parcial ? (estado.meses === 1 ? `só ${MESES_LONGOS[ini]}` : `de ${MESES_LONGOS[ini]} a ${MESES_LONGOS[ini + estado.meses - 1]}`) : 'o ano inteiro';
+
+  const porMetas = estado.partModo === 'metas';
+  for (const b of $$('#modo-part button')) b.setAttribute('aria-pressed', String(b.dataset.part === estado.partModo));
+  $('#part-total').hidden = porMetas;
+  $('#part-metas').hidden = !porMetas;
+  $('#part-ajuda').textContent = porMetas ? (estado.metasPeso ? 'peso × atingido de cada meta' : 'quanto cada meta somou') : 'o total que a empresa divulgou';
+  $('#c-metas-peso').checked = estado.metasPeso;
+  refletirMetas();
 
   $('#c-aumento').checked = estado.aumentoOn;
   $('#bloco-aumento').hidden = !estado.aumentoOn;
@@ -647,6 +706,34 @@ function ligarFormulario() {
     refletirChips(true); recalcular();
   });
 
+  $('#modo-part').addEventListener('click', (ev) => {
+    const modo = ev.target.dataset.part;
+    if (!modo || modo === estado.partModo) return;
+    estado.partModo = modo;
+    // Ao abrir as metas pela primeira vez, a primeira já vem com o total atual: o resultado não muda sozinho.
+    if (modo === 'metas' && !estado.metas.length) estado.metas.push({ nome: '', pontos: estado.participacao.trim(), peso: '100', ating: estado.participacao.trim() });
+    if (modo === 'total' && ultimo && ultimo.metas && ultimo.metas.length) estado.participacao = numero.format(ultimo.participacaoPct);
+    refletirEstado(); recalcular();
+  });
+  const listaMetas = $('#lista-metas');
+  listaMetas.addEventListener('input', (ev) => {
+    const linha = ev.target.closest('.meta');
+    if (!linha || !ev.target.dataset.campo) return;
+    estado.metas[Number(linha.dataset.i)][ev.target.dataset.campo] = ev.target.value;
+    recalcular();
+  });
+  listaMetas.addEventListener('click', (ev) => {
+    if (!ev.target.classList.contains('remover')) return;
+    estado.metas.splice(Number(ev.target.closest('.meta').dataset.i), 1);
+    if (!estado.metas.length) estado.partModo = 'total';
+    refletirEstado(); recalcular();
+  });
+  $('#b-mais-meta').addEventListener('click', () => {
+    estado.metas.push({ nome: '', pontos: '', peso: '', ating: '' });
+    refletirMetas();
+    $(`.meta[data-i="${estado.metas.length - 1}"] .nome`)?.focus();
+  });
+  $('#c-metas-peso').addEventListener('change', (ev) => { estado.metasPeso = ev.target.checked; converterMetas(estado.metasPeso); refletirEstado(); recalcular(); });
   $('#f-inicio').addEventListener('change', (ev) => { estado.inicio = Number(ev.target.value); refletirEstado(); recalcular(); });
   $('#f-tabela').addEventListener('change', (ev) => { estado.tabela = ev.target.value; desenharTabelas(estado.tabela); recalcular(); });
 
@@ -746,7 +833,8 @@ function gravarLink() {
   por('modo', estado.modo, PADRAO.modo);
   if (estado.modo === 'bruto') por('b', estado.bruto, '');
   else {
-    por('s', estado.salario, PADRAO.salario); por('m', estado.multiplicador, PADRAO.multiplicador); por('p', estado.participacao, PADRAO.participacao);
+    por('s', estado.salario, PADRAO.salario); por('m', estado.multiplicador, PADRAO.multiplicador);
+    if (estado.partModo === 'metas') q.set('me', metasValidas().join(';')); else por('p', estado.participacao, PADRAO.participacao);
     por('t', estado.meses, 12); if (estado.meses < 12) por('ini', inicioEfetivo(), inicioPadrao());
     por('f', estado.fixo, '');
     const aumentos = aumentosValidos();
@@ -782,6 +870,18 @@ function lerLink() {
     estado.aumentos.push({ mes: +m[1], valor: pc ? m[2].slice(0, -1) : m[2], tipo: pc ? 'pct' : 'valor' });
   }
   estado.aumentoOn = estado.aumentos.length > 0;
+  for (const parte of (q.get('me') || '').split(';').slice(0, 20)) {
+    const texto = parte.trim().slice(0, 60);
+    if (!texto) continue;
+    const corte = texto.lastIndexOf(':');
+    const valor = texto.slice(corte + 1).trim();
+    const meta = { nome: corte >= 0 ? texto.slice(0, corte).trim().slice(0, 30) : '', pontos: '', peso: '', ating: '' };
+    const partes = valor.split(/[x×*]/i);
+    if (partes.length === 2) { meta.peso = partes[0].trim(); meta.ating = partes[1].trim(); estado.metasPeso = true; } else meta.pontos = valor;
+    estado.metas.push(meta);
+  }
+  if (estado.metas.length) estado.partModo = 'metas';
+  if (estado.metasPeso) converterMetas(true);
   if (q.get('cr') === 'final') estado.criterio = 'final';
   else if (inteiro('cr', 1, 12)) { estado.criterio = 'mes'; estado.mesRef = inteiro('cr', 1, 12); }
 }
@@ -853,7 +953,8 @@ const terminal = {
   },
   proxima() {
     const ro = this.roteiro;
-    do { ro.i++; } while (ro.i < ro.perguntas.length && ro.perguntas[ro.i].depende && !(ro.valores[ro.perguntas[ro.i].depende] > 0));
+    const pula = (q) => (q.depende && !(ro.valores[q.depende] > 0)) || (q.sem && ro.valores[q.sem] > 0);
+    do { ro.i++; } while (ro.i < ro.perguntas.length && pula(ro.perguntas[ro.i]));
     if (ro.i >= ro.perguntas.length) {
       this.roteiro = null; this.prompt('%');
       this.rodar(ro.args);

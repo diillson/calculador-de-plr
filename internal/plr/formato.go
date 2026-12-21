@@ -185,3 +185,50 @@ func InterpretarAumentos(texto string) ([]Aumento, error) {
 	}
 	return lista, nil
 }
+
+// InterpretarMeta lê uma meta no formato "NOME:PONTOS" ("lucro:40" soma 40
+// pontos percentuais à participação) ou "NOME:PESOxATINGIMENTO"
+// ("vendas:50x90": peso de 50%, atingida em 90%, soma 45 pontos). O nome é
+// opcional: "40" e "50x90" também valem.
+func InterpretarMeta(texto string) (Meta, error) {
+	nome, valor := "", strings.TrimSpace(texto)
+	if i := strings.LastIndex(valor, ":"); i >= 0 {
+		nome, valor = strings.TrimSpace(valor[:i]), strings.TrimSpace(valor[i+1:])
+	}
+	invalida := func() (Meta, error) {
+		return Meta{}, fmt.Errorf("meta %q inválida: use NOME:PONTOS (lucro:40) ou NOME:PESOxATINGIMENTO (vendas:50x90)", strings.TrimSpace(texto))
+	}
+	valor = strings.NewReplacer("×", "x", "*", "x", "X", "x").Replace(valor)
+	if peso, atingimento, ok := strings.Cut(valor, "x"); ok {
+		p, errP := InterpretarNumero(peso)
+		a, errA := InterpretarNumero(atingimento)
+		if errP != nil || errA != nil || p <= 0 || a < 0 {
+			return invalida()
+		}
+		return Meta{Nome: nome, Peso: p, Atingimento: a}, nil
+	}
+	pontos, err := InterpretarNumero(valor)
+	if err != nil || pontos < 0 {
+		return invalida()
+	}
+	return Meta{Nome: nome, Pontos: pontos}, nil
+}
+
+// InterpretarMetas lê várias metas separadas por ponto e vírgula.
+func InterpretarMetas(texto string) ([]Meta, error) {
+	var lista []Meta
+	for _, parte := range strings.Split(texto, ";") {
+		if strings.TrimSpace(parte) == "" {
+			continue
+		}
+		m, err := InterpretarMeta(parte)
+		if err != nil {
+			return nil, err
+		}
+		lista = append(lista, m)
+	}
+	if len(lista) == 0 {
+		return nil, fmt.Errorf("nenhuma meta informada")
+	}
+	return lista, nil
+}

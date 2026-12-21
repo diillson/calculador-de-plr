@@ -53,7 +53,7 @@ type opcoes struct {
 	fixo, bruto, jaRecebido, irRetido, pen numero
 	meses, inicio                          int
 	tabela, periodo, cor, criterio         string
-	aumentos                               []string
+	aumentos, metas                        []string
 	json                                   bool
 }
 
@@ -75,6 +75,13 @@ func (o opcoes) entrada() (plr.Entrada, error) {
 		Tabela:        tabela,
 		Criterio:      strings.ToLower(strings.TrimSpace(o.criterio)),
 		Inicio:        o.inicio,
+	}
+	for _, texto := range o.metas {
+		lista, err := plr.InterpretarMetas(texto)
+		if err != nil {
+			return e, err
+		}
+		e.Metas = append(e.Metas, lista...)
 	}
 	for _, texto := range o.aumentos {
 		lista, err := plr.InterpretarAumentos(texto)
@@ -115,6 +122,9 @@ retido na fonte pela tabela exclusiva da PLR (Lei 10.101/2000).
 
 PLR bruta = salário × multiplicador × participação × meses/12 (+ parcela fixa)
 
+A empresa divulga as metas separadas? Em vez de -p, use --meta para cada uma
+(--meta lucro:40 --meta vendas:50x90): a participação final é a soma delas.
+
 Teve aumento no ano? Use --aumento MÊS:NOVO_SALÁRIO. Por padrão cada mês conta
 com o salário daquele mês; se o seu acordo usa o salário final ou o de um mês
 de referência, informe --criterio.
@@ -122,6 +132,7 @@ de referência, informe --criterio.
 Sem nenhuma flag, o programa faz as perguntas uma a uma.
 Os valores aceitam o formato brasileiro: 7000, 7.000, 7.000,50 ou 7000.50.`,
 		Example: `  ` + Nome + ` -s 7000 -m 2 -p 83 -t 12
+  ` + Nome + ` -s 7000 -m 2 --meta lucro:40 --meta vendas:25,5 --meta qualidade:20x90
   ` + Nome + ` -s 7000 -m 2 -p 83 --aumento jul:8500
   ` + Nome + ` -s 7000 -m 2 -p 83 --aumento 7:10% --criterio final
   ` + Nome + ` --bruto 25000 --ja-recebido 8000 --ir-retido 0
@@ -174,7 +185,8 @@ Os valores aceitam o formato brasileiro: 7000, 7.000, 7.000,50 ou 7000.50.`,
 	f.SortFlags = false
 	f.VarP(&o.salario, "salario", "s", "salário base")
 	f.VarP(&o.multiplicador, "multiplicador", "m", "multiplicador da PLR (quantidade de salários)")
-	f.VarP(&o.participacao, "participacao", "p", "participação/atingimento em % (83 ou 0,83)")
+	f.VarP(&o.participacao, "participacao", "p", "participação/atingimento total em % (83 ou 0,83)")
+	f.StringArrayVar(&o.metas, "meta", nil, "meta separada, no lugar de -p: NOME:PONTOS ou NOME:PESOxATINGIMENTO (lucro:40, vendas:50x90); pode repetir")
 	f.IntVarP(&o.meses, "meses", "t", 12, "meses trabalhados no período (1 a 12)")
 	f.StringArrayVar(&o.aumentos, "aumento", nil, "aumento no ano, MÊS:NOVO_SALÁRIO ou MÊS:% (7:8500, jul:10%); pode repetir")
 	f.StringVar(&o.criterio, "criterio", "", "salário usado quando houve aumento: proporcional, final ou mês de referência (1 a 12)")
@@ -265,6 +277,8 @@ type Pergunta struct {
 	// Depende nomeia outra flag que precisa ter valor maior que zero para
 	// esta pergunta ser feita.
 	Depende string `json:"depende,omitempty"`
+	// Sem nomeia outra flag que, se já tiver valor, dispensa esta pergunta.
+	Sem string `json:"sem,omitempty"`
 }
 
 // Perguntas devolve o roteiro do modo interativo.
@@ -272,7 +286,8 @@ func Perguntas() []Pergunta {
 	return []Pergunta{
 		{Flag: "salario", Texto: "Salário base"},
 		{Flag: "multiplicador", Texto: "Multiplicador da PLR (quantidade de salários)"},
-		{Flag: "participacao", Texto: "Participação/atingimento em %"},
+		{Flag: "participacao", Texto: "Participação/atingimento total em % (Enter = informar meta por meta)", Opcional: true},
+		{Flag: "meta", Texto: "Metas separadas por ';', NOME:PONTOS ou NOME:PESOxATINGIMENTO, ex.: lucro:40; vendas:50x90", Sem: "participacao"},
 		{Flag: "meses", Texto: "Meses trabalhados (1 a 12)", Inteiro: true},
 		{Flag: "aumento", Texto: "Teve aumento no ano? MÊS:NOVO_SALÁRIO, ex.: 7:8500 ou jul:10% (Enter = não)", Opcional: true},
 		{Flag: "criterio", Texto: "O acordo usa: 1) cada mês com o seu salário  2) o salário final (Enter = 1)", Opcional: true, Depende: "aumento"},
@@ -306,7 +321,7 @@ func perguntar(amb *Ambiente, o *opcoes) error {
 
 	destinos := o.destinos()
 	for _, q := range Perguntas() {
-		if q.Depende != "" && !o.respondida(q.Depende) {
+		if (q.Depende != "" && !o.respondida(q.Depende)) || (q.Sem != "" && o.respondida(q.Sem)) {
 			continue
 		}
 		for {
@@ -332,8 +347,11 @@ func perguntar(amb *Ambiente, o *opcoes) error {
 
 // respondida diz se a flag recebeu um valor que habilita perguntas dependentes.
 func (o *opcoes) respondida(flag string) bool {
-	if flag == "aumento" {
+	switch flag {
+	case "aumento":
 		return len(o.aumentos) > 0
+	case "meta":
+		return len(o.metas) > 0
 	}
 	d, ok := o.destinos()[flag]
 	return ok && *d > 0
@@ -362,7 +380,7 @@ func ValidarResposta(flag, linha string) (arg string, valor float64, err error) 
 		switch {
 		case flag == "tabela":
 			return o.tabela, 0, nil
-		case flag == "aumento":
+		case flag == "aumento", flag == "meta":
 			return linha, 1, nil
 		case flag == "criterio":
 			return o.criterio, 0, nil
@@ -387,6 +405,15 @@ func aplicarResposta(o *opcoes, destinos map[string]*numero, q Pergunta, linha s
 			return err
 		}
 		o.aumentos = []string{linha}
+	case q.Flag == "meta":
+		metas, err := plr.InterpretarMetas(linha)
+		if err != nil {
+			return err
+		}
+		if _, err := plr.Bruta(plr.Entrada{Salario: 1, Multiplicador: 1, Meses: 12, Metas: metas}); err != nil {
+			return err
+		}
+		o.metas = []string{linha}
 	case q.Flag == "criterio":
 		escolha := map[string]string{"1": plr.CriterioProporcional, "2": plr.CriterioFinal}[linha]
 		if escolha == "" {

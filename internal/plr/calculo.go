@@ -19,7 +19,10 @@ type Entrada struct {
 	// Participacao aceita percentual (83 = 83%) ou fração (0.83 = 83%).
 	// Valores até 1 são tratados como fração.
 	Participacao float64 `json:"participacao"`
-	Meses        int     `json:"meses"`
+	// Metas detalha a participação meta por meta: a participação final é a
+	// soma dos pontos de cada uma. Não combine com Participacao.
+	Metas []Meta `json:"metas,omitempty"`
+	Meses int    `json:"meses"`
 	// Fixo é uma parcela fixa somada à PLR (também proporcional aos meses).
 	Fixo float64 `json:"fixo"`
 	// Bruto, quando maior que zero, substitui a fórmula acima.
@@ -54,6 +57,24 @@ type Aumento struct {
 	Mes        int     `json:"mes"`
 	Salario    float64 `json:"salario,omitempty"`
 	Percentual float64 `json:"percentual,omitempty"`
+}
+
+// Meta é uma meta do acordo de PLR. Informe Pontos (quantos pontos
+// percentuais ela soma à participação) ou Peso e Atingimento, em percentual,
+// caso em que os pontos são peso × atingimento ÷ 100.
+type Meta struct {
+	Nome        string  `json:"nome,omitempty"`
+	Pontos      float64 `json:"pontos"`
+	Peso        float64 `json:"peso,omitempty"`
+	Atingimento float64 `json:"atingimento,omitempty"`
+}
+
+// pontos devolve quantos pontos percentuais a meta soma à participação.
+func (m Meta) pontos() float64 {
+	if m.Peso > 0 {
+		return m.Peso * m.Atingimento / 100
+	}
+	return m.Pontos
 }
 
 // Trecho é um período contínuo de meses trabalhados com o mesmo salário.
@@ -100,6 +121,11 @@ type Resultado struct {
 
 	// ParticipacaoPct é a participação normalizada em percentual.
 	ParticipacaoPct float64 `json:"participacaoPct"`
+	// Metas repete as metas informadas com os pontos de cada uma calculados.
+	Metas []Meta `json:"metas,omitempty"`
+	// Formula é a memória de cálculo da PLR bruta em palavras, de acordo
+	// com as opções usadas.
+	Formula string `json:"formula"`
 	// Bruto é a PLR bruta desta parcela.
 	Bruto float64 `json:"bruto"`
 	// BaseCalculo = Bruto + JaRecebido − Pensao.
@@ -148,6 +174,9 @@ var (
 	ErrNaoFinito     = errors.New("valor numérico inválido")
 	ErrPeriodo       = errors.New("o período trabalhado não cabe no ano: confira o mês inicial e a quantidade de meses")
 	ErrAumentoBruto  = errors.New("aumento de salário só se aplica ao cálculo por fórmula, não à PLR bruta informada")
+	ErrMetasBruto    = errors.New("metas só se aplicam ao cálculo por fórmula, não à PLR bruta informada")
+	ErrMetasETotal   = errors.New("informe a participação total ou as metas separadas, não as duas")
+	ErrMetaDupla     = errors.New("meta inválida: informe os pontos ou o peso com o atingimento, não os dois")
 )
 
 // Critérios de salário.
@@ -169,9 +198,25 @@ func (e Entrada) validar() error {
 			return ErrNegativo
 		}
 	}
+	for _, m := range e.Metas {
+		for _, v := range []float64{m.Pontos, m.Peso, m.Atingimento} {
+			if math.IsNaN(v) || math.IsInf(v, 0) {
+				return ErrNaoFinito
+			}
+			if v < 0 {
+				return ErrNegativo
+			}
+		}
+		if m.Peso > 0 && m.Pontos > 0 {
+			return ErrMetaDupla
+		}
+	}
 	if e.Bruto > 0 {
-		if len(e.Aumentos) > 0 {
+		switch {
+		case len(e.Aumentos) > 0:
 			return ErrAumentoBruto
+		case len(e.Metas) > 0:
+			return ErrMetasBruto
 		}
 		return nil
 	}
@@ -180,7 +225,9 @@ func (e Entrada) validar() error {
 		return ErrSalario
 	case e.Multiplicador <= 0:
 		return ErrMultiplicador
-	case e.Participacao <= 0:
+	case len(e.Metas) > 0 && e.Participacao > 0:
+		return ErrMetasETotal
+	case e.participacaoPct() <= 0:
 		return ErrParticipacao
 	case e.Meses < 1 || e.Meses > 12:
 		return ErrMeses
@@ -195,6 +242,53 @@ func NormalizarParticipacao(p float64) float64 {
 		return p * 100
 	}
 	return p
+}
+
+// participacaoPct devolve a participação final em percentual: a soma dos
+// pontos das metas, quando informadas, ou a participação total.
+func (e Entrada) participacaoPct() float64 {
+	if len(e.Metas) == 0 {
+		return NormalizarParticipacao(e.Participacao)
+	}
+	soma := 0.0
+	for _, m := range e.Metas {
+		soma += m.pontos()
+	}
+	return math.Round(soma*1e6) / 1e6
+}
+
+// descreverFormula monta a memória de cálculo em palavras, conforme as
+// opções usadas: aumento e critério de salário, metas e parcela fixa.
+func descreverFormula(e Entrada, criterio string) string {
+	if e.Bruto > 0 {
+		return "PLR bruta informada; líquido = bruto − imposto de renda"
+	}
+	participacao := "participação"
+	if len(e.Metas) > 0 {
+		participacao = "soma das metas"
+		for _, m := range e.Metas {
+			if m.Peso > 0 {
+				participacao = "soma das metas (peso × atingimento)"
+				break
+			}
+		}
+	}
+	var texto string
+	switch {
+	case len(e.Aumentos) == 0:
+		texto = "PLR = salário × multiplicador × " + participacao + " × meses ÷ 12"
+	case criterio == CriterioProporcional:
+		texto = "PLR = soma de cada mês (salário do mês ÷ 12) × multiplicador × " + participacao
+	case criterio == CriterioFinal:
+		texto = "PLR = salário final × multiplicador × " + participacao + " × meses ÷ 12"
+	default:
+		mes, _ := strconv.Atoi(criterio)
+		texto = "PLR = salário de " + NomeMes(mes) + " × multiplicador × " + participacao + " × meses ÷ 12"
+	}
+	if e.Fixo > 0 {
+		texto += " + parcela fixa × meses ÷ 12"
+	}
+	return texto
 }
 
 // Bruta calcula somente a PLR bruta da entrada.
@@ -285,7 +379,7 @@ func formular(e Entrada) (formula, error) {
 		return formula{}, err
 	}
 
-	fator := e.Multiplicador * NormalizarParticipacao(e.Participacao) / 100
+	fator := e.Multiplicador * e.participacaoPct() / 100
 	f := formula{inicio: inicio, fim: fim, criterio: criterio}
 	proporcional := 0.0
 	for mes := inicio; mes <= fim; mes++ {
@@ -416,8 +510,13 @@ func calcular(e Entrada) (Resultado, error) {
 		SalarioReferencia: f.salarioReferencia,
 		Trechos:           f.trechos,
 	}
+	r.Formula = descreverFormula(e, f.criterio)
 	if e.Bruto <= 0 {
-		r.ParticipacaoPct = NormalizarParticipacao(e.Participacao)
+		r.ParticipacaoPct = e.participacaoPct()
+		for _, m := range e.Metas {
+			m.Pontos = math.Round(m.pontos()*1e6) / 1e6
+			r.Metas = append(r.Metas, m)
+		}
 	}
 	if bruto > 0 {
 		r.AliquotaEfetiva = arredondar(imposto / bruto * 100)
